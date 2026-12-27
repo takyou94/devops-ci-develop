@@ -130,10 +130,25 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
 
       - name: 앱 빌드 (Maven)
         run: |
-          mvn -B -DskipTests package
+          cat <<'EOF' > "$RUNNER_TEMP/maven-mirror.xml"
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+          mvn -B -s "$RUNNER_TEMP/maven-mirror.xml" -DskipTests package \
+            || (sleep 10 && mvn -B -U -DskipTests package)
           test -f "target/${APP}.jar"
 
       - uses: docker/setup-buildx-action@v4
